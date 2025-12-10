@@ -1,21 +1,39 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { Card, CardContent, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Switch } from '@/components/ui/switch';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
-import { useAdminCheck } from '@/hooks/useAdminCheck';
-import { ArrowLeft, BookOpen, Eye, User, Calendar, Bookmark, ThumbsUp, Share2, Trash2, Globe, GlobeLock, Loader2, Layers, Pencil } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
-import { tr } from 'date-fns/locale';
-import Header from '@/components/Header';
-import { useToast } from '@/hooks/use-toast';
-import CreateReadingCardDialog from '@/components/CreateReadingCardDialog';
-import CreateFlashcardDialog from '@/components/CreateFlashcardDialog';
-import EditReadingCardDialog from '@/components/EditReadingCardDialog';
+"use client";
+
+import { useState, useEffect } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Switch } from "@/components/ui/switch";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useAdminCheck } from "@/hooks/useAdminCheck";
+import {
+  ArrowLeft,
+  BookOpen,
+  Eye,
+  User,
+  Calendar,
+  Bookmark,
+  ThumbsUp,
+  Share2,
+  Trash2,
+  Globe,
+  GlobeLock,
+  Loader2,
+  Layers,
+  Pencil,
+  MoreVertical,
+} from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
+import { tr } from "date-fns/locale";
+import Header from "@/components/Header";
+import { useToast } from "@/hooks/use-toast";
+import CreateReadingCardDialog from "@/components/CreateReadingCardDialog";
+import CreateFlashcardDialog from "@/components/CreateFlashcardDialog";
+import EditReadingCardDialog from "@/components/EditReadingCardDialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,6 +45,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 interface DocumentData {
   id: string;
@@ -65,17 +88,24 @@ const DocumentDetail = () => {
   const [savedCards, setSavedCards] = useState<Set<string>>(new Set());
   const [likedCards, setLikedCards] = useState<Set<string>>(new Set());
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
-  const [cardVisibilityLoading, setCardVisibilityLoading] = useState<string | null>(null);
-  const [documentVisibilityLoading, setDocumentVisibilityLoading] = useState(false);
+  const [cardVisibilityLoading, setCardVisibilityLoading] = useState<
+    string | null
+  >(null);
+  const [documentVisibilityLoading, setDocumentVisibilityLoading] =
+    useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
-  
+
   // Flashcard dialog state
   const [flashcardDialogOpen, setFlashcardDialogOpen] = useState(false);
-  const [flashcardContent, setFlashcardContent] = useState('');
-  
+  const [flashcardContent, setFlashcardContent] = useState("");
+
   // Edit reading card dialog state
   const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [editingCard, setEditingCard] = useState<{ id: string; title: string; content: string } | null>(null);
+  const [editingCard, setEditingCard] = useState<{
+    id: string;
+    title: string;
+    content: string;
+  } | null>(null);
 
   useEffect(() => {
     if (slug) {
@@ -92,8 +122,9 @@ const DocumentDetail = () => {
 
     try {
       const { data: docData, error: docError } = await supabase
-        .from('documents')
-        .select(`
+        .from("documents")
+        .select(
+          `
           id,
           title,
           description,
@@ -113,29 +144,32 @@ const DocumentDetail = () => {
             is_public,
             user_id
           )
-        `)
-        .eq('slug', slug)
+        `,
+        )
+        .eq("slug", slug)
         .single();
 
       if (docError) {
-        console.error('Error fetching document:', docError);
-        navigate('/404');
+        console.error("Error fetching document:", docError);
+        navigate("/404");
         return;
       }
 
       const { data: profile } = await supabase
-        .from('profiles')
-        .select('id, display_name, avatar_url')
-        .eq('id', docData.user_id)
+        .from("profiles")
+        .select("id, display_name, avatar_url")
+        .eq("id", docData.user_id)
         .single();
 
       const documentWithProfile = {
         ...docData,
         profiles: profile || {
-          display_name: 'Anonim Kullanıcı',
-          avatar_url: null
+          display_name: "Anonim Kullanıcı",
+          avatar_url: null,
         },
-        reading_cards: docData.reading_cards?.sort((a, b) => a.card_order - b.card_order) || []
+        reading_cards:
+          docData.reading_cards?.sort((a, b) => a.card_order - b.card_order) ||
+          [],
       };
 
       setDocument(documentWithProfile);
@@ -143,45 +177,53 @@ const DocumentDetail = () => {
       if (docData.reading_cards && docData.reading_cards.length > 0) {
         const cardIds = docData.reading_cards.map((card) => card.id);
         const { data: likesData } = await supabase
-          .from('reading_card_likes')
-          .select('reading_card_id')
-          .in('reading_card_id', cardIds);
+          .from("reading_card_likes")
+          .select("reading_card_id")
+          .in("reading_card_id", cardIds);
 
         const counts: Record<string, number> = {};
         likesData?.forEach((like) => {
-          counts[like.reading_card_id] = (counts[like.reading_card_id] || 0) + 1;
+          counts[like.reading_card_id] =
+            (counts[like.reading_card_id] || 0) + 1;
         });
         setLikeCounts(counts);
       }
 
       if (user?.id !== docData.user_id) {
         await supabase
-          .from('documents')
+          .from("documents")
           .update({ read_count: docData.read_count + 1 })
-          .eq('id', docData.id);
+          .eq("id", docData.id);
       }
     } catch (error) {
-      console.error('Error fetching document:', error);
-      navigate('/404');
+      console.error("Error fetching document:", error);
+      navigate("/404");
     } finally {
       setIsLoading(false);
     }
   };
-
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((word) => word[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
+  };
   const fetchSavedCards = async () => {
     if (!user) return;
 
     try {
       const { data, error } = await supabase
-        .from('saved_cards')
-        .select('reading_card_id')
-        .eq('user_id', user.id);
+        .from("saved_cards")
+        .select("reading_card_id")
+        .eq("user_id", user.id);
 
       if (!error && data) {
-        setSavedCards(new Set(data.map(item => item.reading_card_id)));
+        setSavedCards(new Set(data.map((item) => item.reading_card_id)));
       }
     } catch (error) {
-      console.error('Error fetching saved cards:', error);
+      console.error("Error fetching saved cards:", error);
     }
   };
 
@@ -190,15 +232,15 @@ const DocumentDetail = () => {
 
     try {
       const { data, error } = await supabase
-        .from('reading_card_likes')
-        .select('reading_card_id')
-        .eq('user_id', user.id);
+        .from("reading_card_likes")
+        .select("reading_card_id")
+        .eq("user_id", user.id);
 
       if (!error && data) {
-        setLikedCards(new Set(data.map(item => item.reading_card_id)));
+        setLikedCards(new Set(data.map((item) => item.reading_card_id)));
       }
     } catch (error) {
-      console.error('Error fetching liked cards:', error);
+      console.error("Error fetching liked cards:", error);
     }
   };
 
@@ -215,42 +257,40 @@ const DocumentDetail = () => {
     try {
       if (likedCards.has(cardId)) {
         const { error } = await supabase
-          .from('reading_card_likes')
+          .from("reading_card_likes")
           .delete()
-          .eq('user_id', user.id)
-          .eq('reading_card_id', cardId);
+          .eq("user_id", user.id)
+          .eq("reading_card_id", cardId);
 
         if (error) throw error;
 
-        setLikedCards(prev => {
+        setLikedCards((prev) => {
           const newSet = new Set(prev);
           newSet.delete(cardId);
           return newSet;
         });
 
-        setLikeCounts(prev => ({
+        setLikeCounts((prev) => ({
           ...prev,
-          [cardId]: Math.max(0, (prev[cardId] || 0) - 1)
+          [cardId]: Math.max(0, (prev[cardId] || 0) - 1),
         }));
       } else {
-        const { error } = await supabase
-          .from('reading_card_likes')
-          .insert({
-            user_id: user.id,
-            reading_card_id: cardId
-          });
+        const { error } = await supabase.from("reading_card_likes").insert({
+          user_id: user.id,
+          reading_card_id: cardId,
+        });
 
         if (error) throw error;
 
-        setLikedCards(prev => new Set([...prev, cardId]));
+        setLikedCards((prev) => new Set([...prev, cardId]));
 
-        setLikeCounts(prev => ({
+        setLikeCounts((prev) => ({
           ...prev,
-          [cardId]: (prev[cardId] || 0) + 1
+          [cardId]: (prev[cardId] || 0) + 1,
         }));
       }
     } catch (error) {
-      console.error('Error toggling like:', error);
+      console.error("Error toggling like:", error);
       toast({
         title: "Hata",
         description: "Beğeni işlemi sırasında bir hata oluştu.",
@@ -259,10 +299,14 @@ const DocumentDetail = () => {
     }
   };
 
-  const handleShare = async (cardId: string, cardTitle: string, cardContent: string) => {
+  const handleShare = async (
+    cardId: string,
+    cardTitle: string,
+    cardContent: string,
+  ) => {
     const url = `${window.location.origin}/document/${document?.slug}#card-${cardId}`;
     const shareText = `${cardTitle}\n\n${cardContent}\n\n${url}`;
-    
+
     if (navigator.share) {
       try {
         await navigator.share({
@@ -271,7 +315,7 @@ const DocumentDetail = () => {
           url: url,
         });
       } catch (error) {
-        if (error instanceof Error && error.name !== 'AbortError') {
+        if (error instanceof Error && error.name !== "AbortError") {
           copyToClipboard(shareText);
         }
       }
@@ -293,10 +337,10 @@ const DocumentDetail = () => {
 
     try {
       const { error } = await supabase
-        .from('reading_cards')
+        .from("reading_cards")
         .delete()
-        .eq('id', cardId)
-        .eq('user_id', user.id);
+        .eq("id", cardId)
+        .eq("user_id", user.id);
 
       if (error) throw error;
 
@@ -307,7 +351,7 @@ const DocumentDetail = () => {
 
       fetchDocument();
     } catch (error) {
-      console.error('Error deleting card:', error);
+      console.error("Error deleting card:", error);
       toast({
         title: "Hata",
         description: "Kart silinirken bir hata oluştu.",
@@ -316,9 +360,13 @@ const DocumentDetail = () => {
     }
   };
 
-  const toggleCardVisibility = async (cardId: string, currentIsPublic: boolean, cardUserId: string) => {
+  const toggleCardVisibility = async (
+    cardId: string,
+    currentIsPublic: boolean,
+    cardUserId: string,
+  ) => {
     if (!user) return;
-    
+
     // Only owner or admin can toggle
     const canToggle = user.id === cardUserId || isAdmin;
     if (!canToggle) return;
@@ -327,13 +375,13 @@ const DocumentDetail = () => {
     try {
       // Admin can update any card, owner can only update their own
       const query = supabase
-        .from('reading_cards')
+        .from("reading_cards")
         .update({ is_public: !currentIsPublic })
-        .eq('id', cardId);
-      
+        .eq("id", cardId);
+
       // Only filter by user_id if not admin
       if (!isAdmin) {
-        query.eq('user_id', user.id);
+        query.eq("user_id", user.id);
       }
 
       const { error } = await query;
@@ -341,15 +389,17 @@ const DocumentDetail = () => {
       if (error) throw error;
 
       toast({
-        title: currentIsPublic ? "Kart kişisel yapıldı" : "Kart ağda paylaşıldı",
-        description: currentIsPublic 
-          ? "Bu kart artık sadece sahibine görünür." 
+        title: currentIsPublic
+          ? "Kart kişisel yapıldı"
+          : "Kart ağda paylaşıldı",
+        description: currentIsPublic
+          ? "Bu kart artık sadece sahibine görünür."
           : "Bu kart artık ağda herkese görünür.",
       });
 
       fetchDocument();
     } catch (error) {
-      console.error('Error toggling card visibility:', error);
+      console.error("Error toggling card visibility:", error);
       toast({
         title: "Hata",
         description: "Kart görünürlüğü değiştirilirken bir hata oluştu.",
@@ -362,7 +412,7 @@ const DocumentDetail = () => {
 
   const toggleDocumentVisibility = async () => {
     if (!document || !user) return;
-    
+
     // Only owner or admin can toggle
     const canToggle = user.id === document.user_id || isAdmin;
     if (!canToggle) return;
@@ -370,31 +420,35 @@ const DocumentDetail = () => {
     setDocumentVisibilityLoading(true);
     try {
       const { error } = await supabase
-        .from('documents')
+        .from("documents")
         .update({ is_public: !document.is_public })
-        .eq('id', document.id);
+        .eq("id", document.id);
 
       if (error) throw error;
 
-      setDocument(prev => prev ? { ...prev, is_public: !prev.is_public } : null);
-      
+      setDocument((prev) =>
+        prev ? { ...prev, is_public: !prev.is_public } : null,
+      );
+
       // If document is made public, make all cards public by default
       if (!document.is_public) {
         document.reading_cards.forEach(async (card) => {
           if (!card.is_public) {
             await supabase
-              .from('reading_cards')
+              .from("reading_cards")
               .update({ is_public: true })
-              .eq('id', card.id);
+              .eq("id", card.id);
           }
         });
         fetchDocument();
       }
 
       toast({
-        title: document.is_public ? "Kişisel moda geçildi" : "Ağ moduna geçildi",
-        description: document.is_public 
-          ? "Belgeniz artık sadece size görünür." 
+        title: document.is_public
+          ? "Kişisel moda geçildi"
+          : "Ağ moduna geçildi",
+        description: document.is_public
+          ? "Belgeniz artık sadece size görünür."
           : "Belgeniz artık herkese açık.",
       });
     } catch (error) {
@@ -410,7 +464,7 @@ const DocumentDetail = () => {
 
   const deleteDocument = async () => {
     if (!document || !user) return;
-    
+
     // Only owner can delete
     if (user.id !== document.user_id) {
       toast({
@@ -424,10 +478,10 @@ const DocumentDetail = () => {
     setDeleteLoading(true);
     try {
       const { error } = await supabase
-        .from('documents')
+        .from("documents")
         .delete()
-        .eq('id', document.id)
-        .eq('user_id', user.id);
+        .eq("id", document.id)
+        .eq("user_id", user.id);
 
       if (error) throw error;
 
@@ -436,9 +490,9 @@ const DocumentDetail = () => {
         description: "Belge başarıyla silindi.",
       });
 
-      navigate('/documents');
+      navigate("/documents");
     } catch (error) {
-      console.error('Error deleting document:', error);
+      console.error("Error deleting document:", error);
       toast({
         title: "Hata",
         description: "Belge silinirken bir hata oluştu.",
@@ -462,14 +516,14 @@ const DocumentDetail = () => {
     try {
       if (savedCards.has(cardId)) {
         const { error } = await supabase
-          .from('saved_cards')
+          .from("saved_cards")
           .delete()
-          .eq('user_id', user.id)
-          .eq('reading_card_id', cardId);
+          .eq("user_id", user.id)
+          .eq("reading_card_id", cardId);
 
         if (error) throw error;
 
-        setSavedCards(prev => {
+        setSavedCards((prev) => {
           const newSet = new Set(prev);
           newSet.delete(cardId);
           return newSet;
@@ -480,16 +534,14 @@ const DocumentDetail = () => {
           description: "Kart artık kaydedilenler listenizde bulunmuyor.",
         });
       } else {
-        const { error } = await supabase
-          .from('saved_cards')
-          .insert({
-            user_id: user.id,
-            reading_card_id: cardId
-          });
+        const { error } = await supabase.from("saved_cards").insert({
+          user_id: user.id,
+          reading_card_id: cardId,
+        });
 
         if (error) throw error;
 
-        setSavedCards(prev => new Set([...prev, cardId]));
+        setSavedCards((prev) => new Set([...prev, cardId]));
 
         toast({
           title: "Kart kaydedildi",
@@ -497,7 +549,7 @@ const DocumentDetail = () => {
         });
       }
     } catch (error) {
-      console.error('Error toggling save card:', error);
+      console.error("Error toggling save card:", error);
       toast({
         title: "Hata",
         description: "Kart kaydedilirken bir hata oluştu.",
@@ -534,8 +586,10 @@ const DocumentDetail = () => {
         <Header />
         <div className="container mx-auto px-4 py-8">
           <div className="max-w-4xl mx-auto text-center">
-            <h1 className="text-2xl font-bold text-foreground mb-4">Belge bulunamadı</h1>
-            <Button onClick={() => navigate('/documents')} variant="outline">
+            <h1 className="text-2xl font-bold text-foreground mb-4">
+              Belge bulunamadı
+            </h1>
+            <Button onClick={() => navigate("/documents")} variant="outline">
               <ArrowLeft className="w-4 h-4 mr-2" />
               Belgelere Dön
             </Button>
@@ -550,24 +604,28 @@ const DocumentDetail = () => {
 
   // Get display name - prefer full_name, fallback to display_name from profile
   const getDisplayName = () => {
+    if (user && user.id === document.user_id && user.user_metadata?.full_name) {
+      return user.user_metadata.full_name;
+    }
+
     const profileName = document.profiles?.display_name;
     // If display_name looks like an email, try to show something else
-    if (profileName && profileName.includes('@')) {
-      return profileName.split('@')[0]; // Show part before @ as fallback
+    if (profileName && profileName.includes("@")) {
+      return profileName.split("@")[0]; // Show part before @ as fallback
     }
-    return profileName || 'Anonim Kullanıcı';
+    return profileName || "Anonim Kullanıcı";
   };
 
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      
+
       <main className="container mx-auto px-4 py-8">
         <div className="max-w-4xl mx-auto">
           {/* Back Button */}
-          <Button 
-            onClick={() => navigate('/documents')} 
-            variant="ghost" 
+          <Button
+            onClick={() => navigate("/documents")}
+            variant="ghost"
             className="mb-6 -ml-4"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
@@ -577,10 +635,12 @@ const DocumentDetail = () => {
           {/* Document Header */}
           <div className="mb-8">
             <div className="flex items-center space-x-4 mb-6">
-              <Avatar className="h-12 w-12 border-2 border-primary/20">
-                <AvatarImage src={document.profiles?.avatar_url} />
-                <AvatarFallback className="bg-primary/10 text-primary">
-                  <User className="w-6 h-6" />
+              <Avatar className="h-9 w-9 border-2 border-primary/20">
+                <AvatarImage src={user?.user_metadata?.avatar_url} />
+                <AvatarFallback className="bg-primary/10 text-primary font-medium text-sm">
+                  {user?.user_metadata?.full_name
+                    ? getInitials(user.user_metadata.full_name)
+                    : "U"}
                 </AvatarFallback>
               </Avatar>
               <div className="flex-1">
@@ -591,9 +651,9 @@ const DocumentDetail = () => {
                   <div className="flex items-center space-x-1">
                     <Calendar className="w-4 h-4" />
                     <span>
-                      {formatDistanceToNow(new Date(document.created_at), { 
-                        addSuffix: true, 
-                        locale: tr 
+                      {formatDistanceToNow(new Date(document.created_at), {
+                        addSuffix: true,
+                        locale: tr,
                       })}
                     </span>
                   </div>
@@ -607,7 +667,7 @@ const DocumentDetail = () => {
                   </div>
                 </div>
               </div>
-              
+
               {/* Visibility Toggle - moved to account info row */}
               {canToggleVisibility && (
                 <div className="flex items-center space-x-2 px-3 py-1.5 bg-muted/50 rounded-lg border border-border">
@@ -617,7 +677,7 @@ const DocumentDetail = () => {
                     <GlobeLock className="w-4 h-4 text-muted-foreground" />
                   )}
                   <span className="text-xs font-medium">
-                    {document.is_public ? 'Ağ' : 'Kişisel'}
+                    {document.is_public ? "Ağ" : "Kişisel"}
                   </span>
                   <Switch
                     checked={document.is_public}
@@ -625,40 +685,46 @@ const DocumentDetail = () => {
                     disabled={documentVisibilityLoading}
                     className="scale-75"
                   />
-                  {documentVisibilityLoading && <Loader2 className="w-3 h-3 animate-spin" />}
+                  {documentVisibilityLoading && (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  )}
                 </div>
               )}
             </div>
 
             <div className="flex items-start justify-between mb-6">
               <div className="flex-1">
-                <h1 className="text-3xl font-bold text-foreground mb-4">{document.title}</h1>
-                
+                <h1 className="text-4xl font-bold text-foreground mb-4">
+                  {document.title}
+                </h1>
+
                 {document.description && (
-                  <p className="text-lg text-muted-foreground">{document.description}</p>
+                  <p className="text-lg text-muted-foreground">
+                    {document.description}
+                  </p>
                 )}
               </div>
-              
+
               <div className="ml-6 flex flex-col items-end space-y-3">
                 {isOwner && document.file_url && (
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
+                  <Button
+                    variant="outline"
+                    size="sm"
                     onClick={() => navigate(`/pdf/${document.slug}`)}
                   >
                     <Eye className="w-4 h-4 mr-2" />
                     Belgeyi Görüntüle
                   </Button>
                 )}
-                
+
                 {/* Delete Document Button - only for owner */}
                 {isOwner && (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button 
-                        variant="outline" 
+                      <Button
+                        variant="outline"
                         size="sm"
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10 bg-transparent"
                         disabled={deleteLoading}
                       >
                         {deleteLoading ? (
@@ -671,9 +737,12 @@ const DocumentDetail = () => {
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
-                        <AlertDialogTitle>Bu belgeyi silmek istediğinize emin misiniz?</AlertDialogTitle>
+                        <AlertDialogTitle>
+                          Bu belgeyi silmek istediğinize emin misiniz?
+                        </AlertDialogTitle>
                         <AlertDialogDescription>
-                          Bu işlem geri alınamaz. Belge ve tüm ilişkili okuma kartları kalıcı olarak silinecektir.
+                          Bu işlem geri alınamaz. Belge ve tüm ilişkili okuma
+                          kartları kalıcı olarak silinecektir.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
@@ -698,7 +767,9 @@ const DocumentDetail = () => {
               <h2 className="text-2xl font-bold text-foreground flex items-center space-x-2">
                 <BookOpen className="w-6 h-6" />
                 <span>Okuma Kartları</span>
-                <Badge variant="secondary">{document.reading_cards.length}</Badge>
+                <Badge variant="secondary">
+                  {document.reading_cards.length}
+                </Badge>
               </h2>
               {isOwner && (
                 <CreateReadingCardDialog
@@ -727,25 +798,138 @@ const DocumentDetail = () => {
                 {document.reading_cards.map((card) => {
                   const cardIsOwner = user?.id === card.user_id;
                   const canToggleCardVisibility = cardIsOwner || isAdmin;
-                  
+
                   return (
-                    <Card key={card.id} className="bg-gradient-card border-0 hover:shadow-medium transition-all duration-300 overflow-hidden">
+                    <Card
+                      key={card.id}
+                      className="bg-gradient-card border-0 hover:shadow-medium transition-all duration-300 overflow-hidden relative"
+                    >
                       <CardContent className="pb-4">
+                        <div className="absolute top-4 right-4 z-10">
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0 hover:bg-muted"
+                              >
+                                <MoreVertical className="h-4 w-4 text-muted-foreground" />
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-56" align="end">
+                              <div className="grid gap-2">
+                                {/* Visibility Toggle */}
+                                {canToggleCardVisibility && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className={`justify-start ${card.is_public ? "text-primary" : "text-muted-foreground"} hover:text-primary`}
+                                    onClick={() =>
+                                      toggleCardVisibility(
+                                        card.id,
+                                        card.is_public,
+                                        card.user_id,
+                                      )
+                                    }
+                                    disabled={cardVisibilityLoading === card.id}
+                                  >
+                                    {cardVisibilityLoading === card.id ? (
+                                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                    ) : card.is_public ? (
+                                      <Globe className="w-4 h-4 mr-2" />
+                                    ) : (
+                                      <GlobeLock className="w-4 h-4 mr-2" />
+                                    )}
+                                    {card.is_public
+                                      ? "Ağda Paylaşıldı"
+                                      : "Kişisel"}
+                                  </Button>
+                                )}
+
+                                {/* Edit */}
+                                {cardIsOwner && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="justify-start text-muted-foreground hover:text-primary"
+                                    onClick={() => {
+                                      setEditingCard({
+                                        id: card.id,
+                                        title: card.title,
+                                        content: card.content,
+                                      });
+                                      setEditDialogOpen(true);
+                                    }}
+                                  >
+                                    <Pencil className="w-4 h-4 mr-2" />
+                                    Düzenle
+                                  </Button>
+                                )}
+
+                                {/* Delete */}
+                                {cardIsOwner && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="justify-start text-muted-foreground hover:text-destructive"
+                                    onClick={() => deleteReadingCard(card.id)}
+                                  >
+                                    <Trash2 className="w-4 h-4 mr-2" />
+                                    Sil
+                                  </Button>
+                                )}
+
+                                {/* Save */}
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className={`justify-start ${savedCards.has(card.id) ? "text-primary" : "text-muted-foreground hover:text-primary"}`}
+                                  onClick={() => toggleSaveCard(card.id)}
+                                >
+                                  <Bookmark
+                                    className={`w-4 h-4 mr-2 ${savedCards.has(card.id) ? "fill-current" : ""}`}
+                                  />
+                                  {savedCards.has(card.id)
+                                    ? "Kaydedildi"
+                                    : "Kaydet"}
+                                </Button>
+
+                                {/* Flashcard */}
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="justify-start text-muted-foreground hover:text-primary"
+                                  onClick={() => {
+                                    setFlashcardContent(card.content);
+                                    setFlashcardDialogOpen(true);
+                                  }}
+                                >
+                                  <Layers className="w-4 h-4 mr-2" />
+                                  Flashcard Oluştur
+                                </Button>
+                              </div>
+                            </PopoverContent>
+                          </Popover>
+                        </div>
+
                         {card.image_url ? (
                           <div className="flex flex-col lg:flex-row gap-6 mb-6">
                             <div className="lg:w-1/3 flex-shrink-0">
-                              <img 
-                                src={card.image_url} 
+                              <img
+                                src={card.image_url || "/placeholder.svg"}
                                 alt={card.title}
                                 className="w-full h-48 lg:h-64 object-cover rounded-lg shadow-lg"
                                 onError={(e) => {
-                                  (e.target as HTMLImageElement).style.display = 'none';
+                                  (e.target as HTMLImageElement).style.display =
+                                    "none";
                                 }}
                               />
                             </div>
                             <div className="lg:w-2/3" id={`card-${card.id}`}>
                               <CardTitle className="text-2xl font-bold text-foreground mb-4">
-                                <span className="leading-tight">{card.title}</span>
+                                <span className="leading-tight">
+                                  {card.title}
+                                </span>
                               </CardTitle>
                               <div className="prose prose-slate max-w-none">
                                 <p className="whitespace-pre-wrap text-foreground text-lg leading-relaxed font-medium">
@@ -757,7 +941,9 @@ const DocumentDetail = () => {
                         ) : (
                           <div className="mb-6" id={`card-${card.id}`}>
                             <CardTitle className="text-2xl font-bold text-foreground mb-4">
-                              <span className="leading-tight">{card.title}</span>
+                              <span className="leading-tight">
+                                {card.title}
+                              </span>
                             </CardTitle>
                             <div className="prose prose-slate max-w-none">
                               <p className="whitespace-pre-wrap text-foreground text-lg leading-relaxed font-medium">
@@ -766,99 +952,33 @@ const DocumentDetail = () => {
                             </div>
                           </div>
                         )}
-                        
-                        {/* Action buttons */}
-                        <div className="flex items-center justify-between pt-4 border-t border-border/50">
-                          <div className="flex items-center space-x-2 md:space-x-4 flex-wrap gap-y-2">
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              className={`${likedCards.has(card.id) ? 'text-primary' : 'text-muted-foreground'} hover:text-primary`}
-                              onClick={() => toggleLikeCard(card.id)}
-                            >
-                              <ThumbsUp className={`w-4 h-4 mr-1 md:mr-2 ${likedCards.has(card.id) ? 'fill-current' : ''}`} />
-                              <span className="hidden md:inline">Beğen</span> {likeCounts[card.id] ? `(${likeCounts[card.id]})` : ''}
-                            </Button>
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              className="text-muted-foreground hover:text-primary"
-                              onClick={() => handleShare(card.id, card.title, card.content)}
-                            >
-                              <Share2 className="w-4 h-4 mr-1 md:mr-2" />
-                              <span className="hidden md:inline">Paylaş</span>
-                            </Button>
-                            
-                            {/* Network Share Toggle - for card owner or admin */}
-                            {canToggleCardVisibility && (
-                              <Button 
-                                variant="ghost" 
-                                size="sm" 
-                                className={`${card.is_public ? 'text-primary' : 'text-muted-foreground'} hover:text-primary`}
-                                onClick={() => toggleCardVisibility(card.id, card.is_public, card.user_id)}
-                                disabled={cardVisibilityLoading === card.id}
-                              >
-                                {cardVisibilityLoading === card.id ? (
-                                  <Loader2 className="w-4 h-4 mr-1 md:mr-2 animate-spin" />
-                                ) : card.is_public ? (
-                                  <Globe className="w-4 h-4 mr-1 md:mr-2" />
-                                ) : (
-                                  <GlobeLock className="w-4 h-4 mr-1 md:mr-2" />
-                                )}
-                                <span className="hidden md:inline">{card.is_public ? 'Ağda' : 'Kişisel'}</span>
-                              </Button>
-                            )}
-                            
-                            {cardIsOwner && (
-                              <Button 
-                                variant="ghost" 
-                                size="sm" 
-                                className="text-muted-foreground hover:text-primary"
-                                onClick={() => {
-                                  setEditingCard({ id: card.id, title: card.title, content: card.content });
-                                  setEditDialogOpen(true);
-                                }}
-                              >
-                                <Pencil className="w-4 h-4 mr-1 md:mr-2" />
-                                <span className="hidden md:inline">Düzenle</span>
-                              </Button>
-                            )}
-                            
-                            {cardIsOwner && (
-                              <Button 
-                                variant="ghost" 
-                                size="sm" 
-                                className="text-muted-foreground hover:text-destructive"
-                                onClick={() => deleteReadingCard(card.id)}
-                              >
-                                <Trash2 className="w-4 h-4 mr-1 md:mr-2" />
-                                <span className="hidden md:inline">Sil</span>
-                              </Button>
-                            )}
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => {
-                                setFlashcardContent(card.content);
-                                setFlashcardDialogOpen(true);
-                              }}
-                              className="text-muted-foreground hover:text-primary"
-                            >
-                              <Layers className="w-4 h-4 mr-1 md:mr-2" />
-                              <span className="hidden md:inline">Flashcard</span>
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => toggleSaveCard(card.id)}
-                              className={`hover:bg-primary/10 ${savedCards.has(card.id) ? 'text-primary' : 'text-muted-foreground hover:text-primary'}`}
-                            >
-                              <Bookmark className={`w-4 h-4 mr-1 md:mr-2 ${savedCards.has(card.id) ? 'fill-current' : ''}`} />
-                              <span className="hidden md:inline">{savedCards.has(card.id) ? 'Kaydedildi' : 'Kaydet'}</span>
-                            </Button>
-                          </div>
+
+                        <div className="flex items-center justify-start pt-4 border-t border-border/50 space-x-4">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className={`${likedCards.has(card.id) ? "text-primary" : "text-muted-foreground"} hover:text-primary`}
+                            onClick={() => toggleLikeCard(card.id)}
+                          >
+                            <ThumbsUp
+                              className={`w-4 h-4 mr-2 ${likedCards.has(card.id) ? "fill-current" : ""}`}
+                            />
+                            Beğen{" "}
+                            {likeCounts[card.id]
+                              ? `(${likeCounts[card.id]})`
+                              : ""}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-muted-foreground hover:text-primary"
+                            onClick={() =>
+                              handleShare(card.id, card.title, card.content)
+                            }
+                          >
+                            <Share2 className="w-4 h-4 mr-2" />
+                            Paylaş
+                          </Button>
                         </div>
                       </CardContent>
                     </Card>
@@ -869,7 +989,7 @@ const DocumentDetail = () => {
           </div>
         </div>
       </main>
-      
+
       {/* Flashcard Dialog */}
       {document && (
         <CreateFlashcardDialog
@@ -878,11 +998,11 @@ const DocumentDetail = () => {
           isOpen={flashcardDialogOpen}
           onClose={() => {
             setFlashcardDialogOpen(false);
-            setFlashcardContent('');
+            setFlashcardContent("");
           }}
         />
       )}
-      
+
       {/* Edit Reading Card Dialog */}
       {editingCard && (
         <EditReadingCardDialog

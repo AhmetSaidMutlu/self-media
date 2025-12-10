@@ -1,16 +1,30 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Badge } from '@/components/ui/badge';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
-import { FileText, User, Eye, BookOpen, Clock, Globe, Lock } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
-import { tr } from 'date-fns/locale';
-import Header from '@/components/Header';
+import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  FileText,
+  User,
+  Eye,
+  BookOpen,
+  Clock,
+  Globe,
+  Lock,
+} from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
+import { tr } from "date-fns/locale";
+import Header from "@/components/Header";
 
 interface Document {
   id: string;
@@ -28,6 +42,15 @@ interface Document {
   reading_cards: Array<{ id: string }>;
 }
 
+const getInitials = (name: string) => {
+  return name
+    .split(" ")
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+};
+
 const Documents = () => {
   const [networkDocuments, setNetworkDocuments] = useState<Document[]>([]);
   const [personalDocuments, setPersonalDocuments] = useState<Document[]>([]);
@@ -44,8 +67,9 @@ const Documents = () => {
     try {
       // Fetch all public documents (network)
       const { data: allDocs, error: allError } = await supabase
-        .from('documents')
-        .select(`
+        .from("documents")
+        .select(
+          `
           id,
           title,
           description,
@@ -55,34 +79,37 @@ const Documents = () => {
           user_id,
           is_public,
           reading_cards (id)
-        `)
-        .eq('is_public', true)
-        .order('created_at', { ascending: false });
+        `,
+        )
+        .eq("is_public", true)
+        .order("created_at", { ascending: false });
 
       if (allError) throw allError;
 
       // Fetch profiles for the documents
-      const userIds = [...new Set(allDocs?.map(doc => doc.user_id) || [])];
+      const userIds = [...new Set(allDocs?.map((doc) => doc.user_id) || [])];
       const { data: profiles, error: profilesError } = await supabase
-        .from('profiles')
-        .select('id, display_name, avatar_url')
-        .in('id', userIds);
+        .from("profiles")
+        .select("id, display_name, avatar_url")
+        .in("id", userIds);
 
       if (profilesError) throw profilesError;
 
       // Combine documents with profiles
-      const docsWithProfiles = allDocs?.map(doc => ({
-        ...doc,
-        profiles: profiles?.find(p => p.id === doc.user_id) || {
-          display_name: 'Anonim Kullanıcı',
-          avatar_url: null
-        }
-      })) || [];
+      const docsWithProfiles =
+        allDocs?.map((doc) => ({
+          ...doc,
+          profiles: profiles?.find((p) => p.id === doc.user_id) || {
+            display_name: "Anonim Kullanıcı",
+            avatar_url: null,
+          },
+        })) || [];
 
       // Fetch personal documents
       const { data: personalDocs, error: personalError } = await supabase
-        .from('documents')
-        .select(`
+        .from("documents")
+        .select(
+          `
           id,
           title,
           description,
@@ -92,33 +119,35 @@ const Documents = () => {
           user_id,
           is_public,
           reading_cards (id)
-        `)
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
+        `,
+        )
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false });
 
       if (personalError) throw personalError;
 
       // Get user's profile
       const { data: userProfile } = await supabase
-        .from('profiles')
-        .select('id, display_name, avatar_url')
-        .eq('id', user.id)
+        .from("profiles")
+        .select("id, display_name, avatar_url")
+        .eq("id", user.id)
         .single();
 
-      const personalDocsWithProfile = personalDocs?.map(doc => ({
-        ...doc,
-        profiles: userProfile || {
-          display_name: 'Anonim Kullanıcı',
-          avatar_url: null
-        }
-      })) || [];
+      const personalDocsWithProfile =
+        personalDocs?.map((doc) => ({
+          ...doc,
+          profiles: userProfile || {
+            display_name: "Anonim Kullanıcı",
+            avatar_url: null,
+          },
+        })) || [];
 
       if (personalError) throw personalError;
 
       setNetworkDocuments(docsWithProfiles);
       setPersonalDocuments(personalDocsWithProfile);
     } catch (error) {
-      console.error('Error fetching documents:', error);
+      console.error("Error fetching documents:", error);
     } finally {
       setIsLoading(false);
     }
@@ -128,32 +157,34 @@ const Documents = () => {
     <Card className="group hover:shadow-medium transition-all duration-300 hover:-translate-y-1 bg-gradient-card border-0">
       <CardHeader className="pb-3">
         <div className="flex items-center space-x-3 mb-3">
-          <Avatar className="h-10 w-10 border-2 border-primary/20">
-            <AvatarImage src={document.profiles?.avatar_url} />
-            <AvatarFallback className="bg-primary/10 text-primary">
-              <User className="w-5 h-5" />
+          <Avatar className="h-9 w-9 border-2 border-primary/20">
+            <AvatarImage src={user?.user_metadata?.avatar_url} />
+            <AvatarFallback className="bg-primary/10 text-primary font-medium text-sm">
+              {user?.user_metadata?.full_name
+                ? getInitials(user.user_metadata.full_name)
+                : "U"}
             </AvatarFallback>
           </Avatar>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-foreground">
-              {document.profiles?.display_name || 'Anonim Kullanıcı'}
+            <p className="text-md font-medium leading-none">
+              {user?.user_metadata?.full_name || "Kullanıcı"}
             </p>
             <p className="text-xs text-muted-foreground">
-              {formatDistanceToNow(new Date(document.created_at), { 
-                addSuffix: true, 
-                locale: tr 
+              {formatDistanceToNow(new Date(document.created_at), {
+                addSuffix: true,
+                locale: tr,
               })}
             </p>
           </div>
         </div>
-        
+
         {document.description && (
           <CardDescription className="text-sm text-muted-foreground mb-3">
             {document.description}
           </CardDescription>
         )}
       </CardHeader>
-      
+
       <CardContent className="pt-0">
         <div className="flex items-start space-x-4">
           <div className="flex-1">
@@ -162,7 +193,7 @@ const Documents = () => {
                 {document.title}
               </CardTitle>
             </Link>
-            
+
             <div className="flex items-center space-x-4 mt-3">
               <div className="flex items-center space-x-1 text-sm text-muted-foreground">
                 <BookOpen className="w-4 h-4" />
@@ -174,7 +205,7 @@ const Documents = () => {
               </div>
             </div>
           </div>
-          
+
           <div className="w-16 h-16 bg-gradient-secondary rounded-lg flex items-center justify-center shadow-soft">
             <FileText className="w-8 h-8 text-primary" />
           </div>
@@ -199,11 +230,13 @@ const Documents = () => {
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      
+
       <main className="container mx-auto px-4 py-8">
         <div className="max-w-4xl mx-auto">
           <div className="mb-8">
-            <h1 className="text-3xl font-bold text-foreground mb-2">Belgeler</h1>
+            <h1 className="text-3xl font-bold text-foreground mb-2">
+              Belgeler
+            </h1>
             <p className="text-muted-foreground">
               Topluluktan ve kendi belgelerinizden okuma kartları keşfedin
             </p>
@@ -211,14 +244,20 @@ const Documents = () => {
 
           <Tabs defaultValue="personal" className="w-full">
             <TabsList className="grid w-full grid-cols-2 mb-8">
-              <TabsTrigger value="personal" className="flex items-center space-x-2">
+              <TabsTrigger
+                value="personal"
+                className="flex items-center space-x-2"
+              >
                 <Lock className="w-4 h-4" />
                 <span>Kişisel</span>
                 <Badge variant="secondary" className="ml-2">
                   {personalDocuments.length}
                 </Badge>
               </TabsTrigger>
-              <TabsTrigger value="network" className="flex items-center space-x-2">
+              <TabsTrigger
+                value="network"
+                className="flex items-center space-x-2"
+              >
                 <Globe className="w-4 h-4" />
                 <span>Ağ</span>
                 <Badge variant="secondary" className="ml-2">
@@ -246,7 +285,8 @@ const Documents = () => {
                     Henüz belge oluşturmamışsınız
                   </h3>
                   <p className="text-muted-foreground mb-4">
-                    İlk belgenizi oluşturun ve okuma kartlarınızı paylaşmaya başlayın.
+                    İlk belgenizi oluşturun ve okuma kartlarınızı paylaşmaya
+                    başlayın.
                   </p>
                   <Button className="bg-gradient-primary hover:opacity-90">
                     Belge Oluştur
